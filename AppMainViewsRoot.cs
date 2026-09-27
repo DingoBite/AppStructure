@@ -17,39 +17,73 @@ namespace AppStructure
         [SerializeField] private List<StaticStateViewElement<TState, TAppModel>> _staticStateViewElements;
         [SerializeField] private List<StaticViewElement<TAppModel>> _staticViewElements;
 
+        private bool _preInitializationSucceeded;
+        private bool _cancellationSucceeded = true;
+
         public IEnumerable<TState> States => _stateViews.Keys;
         
         public override void PreInitialize()
         {
-            _stateViews.Values.ProcessAppStateViews(s => s.PreInitialize());
-            _staticStateViewElements.ProcessStaticStateViews(s => s.PreInitialize());
-            _staticViewElements.ProcessStaticViewElements(s => s.PreInitialize());
+            _preInitializationSucceeded = true;
+            _cancellationSucceeded = true;
+            _preInitializationSucceeded &= _stateViews.Values.ProcessAppStateViews(element => element.PreInitialize());
+            _preInitializationSucceeded &= _staticStateViewElements.ProcessStaticStateViews(element => element.PreInitialize());
+            _preInitializationSucceeded &= _staticViewElements.ProcessStaticViewElements(element => element.PreInitialize());
         }
 
         public override async Task<bool> InitializeAsync()
         {
-            await _stateViews.Values.ProcessAppStateViewsAsync(s => s.InitializeAsync());
-            await _staticStateViewElements.ProcessStaticStateViewsAsync(s => s.InitializeAsync());
-            await _staticViewElements.ProcessStaticViewElementsAsync(s => s.InitializeAsync());
-            return true;
+            if (!_preInitializationSucceeded)
+                return false;
+
+            var succeeded = true;
+            succeeded &= await _stateViews.Values.ProcessAppStateViewsAsync(element => element.InitializeAsync());
+            succeeded &= await _staticStateViewElements.ProcessStaticStateViewsAsync(element => element.InitializeAsync());
+            succeeded &= await _staticViewElements.ProcessStaticViewElementsAsync(element => element.InitializeAsync());
+            return succeeded;
         }
 
-        public override async Task<bool> BindAsync(TAppModel appModel) 
+        public override async Task<bool> BindAsync(TAppModel appModel)
         {
-            await _stateViews.Values.ProcessAppStateViewsAsync(s => s.BindAsync(appModel));
-            await _staticStateViewElements.ProcessStaticStateViewsAsync(s => s.BindAsync(appModel));
-            await _staticViewElements.ProcessStaticViewElementsAsync(s => s.BindAsync(appModel));
-            return true;
+            if (!_preInitializationSucceeded)
+                return false;
+
+            var succeeded = true;
+            succeeded &= await _stateViews.Values.ProcessAppStateViewsAsync(element => element.BindAsync(appModel));
+            succeeded &= await _staticStateViewElements.ProcessStaticStateViewsAsync(element => element.BindAsync(appModel));
+            succeeded &= await _staticViewElements.ProcessStaticViewElementsAsync(element => element.BindAsync(appModel));
+            return succeeded;
         }
 
         public override async Task<bool> PostInitializeAsync()
         {
-            await _stateViews.Values.ProcessAppStateViewsAsync(g => g.PostInitializeAsync());
-            await _staticStateViewElements.ProcessStaticStateViewsAsync(g => g.PostInitializeAsync());
-            await _staticViewElements.ProcessStaticViewElementsAsync(s => s.PostInitializeAsync());
-            return true;
+            if (!_preInitializationSucceeded)
+                return false;
+
+            var succeeded = true;
+            succeeded &= await _stateViews.Values.ProcessAppStateViewsAsync(element => element.PostInitializeAsync());
+            succeeded &= await _staticStateViewElements.ProcessStaticStateViewsAsync(element => element.PostInitializeAsync());
+            succeeded &= await _staticViewElements.ProcessStaticViewElementsAsync(element => element.PostInitializeAsync());
+            return succeeded;
         }
-        
+
+        public override void CancelPendingOperations()
+        {
+            _preInitializationSucceeded = false;
+            _cancellationSucceeded &= _staticViewElements.ProcessStaticViewElements(element => element.CancelPendingOperations());
+            _cancellationSucceeded &= _staticStateViewElements.ProcessStaticStateViews(element => element.CancelPendingOperations());
+            _cancellationSucceeded &= _stateViews.Values.ProcessAppStateViews(element => element.CancelPendingOperations());
+        }
+
+        public override async Task<bool> DeinitializeAsync()
+        {
+            var succeeded = _cancellationSucceeded;
+            succeeded &= await _staticViewElements.ProcessStaticViewElementsAsync(element => element.DeinitializeAsync());
+            succeeded &= await _staticStateViewElements.ProcessStaticStateViewsAsync(element => element.DeinitializeAsync());
+            succeeded &= await _stateViews.Values.ProcessAppStateViewsAsync(element => element.DeinitializeAsync());
+            return succeeded;
+        }
+
         public bool ApplyTransfer(TransferInfo<TState> transferInfo)
         {
             if (transferInfo.IsNone) return false;

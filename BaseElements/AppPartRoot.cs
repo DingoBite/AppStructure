@@ -13,6 +13,9 @@ namespace AppStructure.BaseElements
 
     public abstract class AppPartRoot<TAppModel> : MonoBehaviour, IAppStructurePart<TAppModel>
     {
+        public virtual void CancelPendingOperations() { }
+        public virtual Task<bool> DeinitializeAsync() => Task.FromResult(true);
+
         public abstract void PreInitialize();
         public abstract Task<bool> InitializeAsync();
         public abstract Task<bool> BindAsync(TAppModel appModel);

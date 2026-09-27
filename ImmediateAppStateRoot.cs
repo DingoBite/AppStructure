@@ -27,11 +27,16 @@ namespace AppStructure
 
         public override void DisableOnTransfer(TransferInfo<TState> transferInfo)
         {
+            base.DisableOnTransfer(transferInfo);
             StartDisable(transferInfo);
             DisableCompletely(transferInfo);
         }
 
-        public override void EnableOnTransfer(TransferInfo<TState> transferInfo) => StartEnable(transferInfo);
+        public override void EnableOnTransfer(TransferInfo<TState> transferInfo)
+        {
+            base.EnableOnTransfer(transferInfo);
+            StartEnable(transferInfo);
+        }
 
         protected sealed override void SetDefaultValues()
         {

@@ -9,6 +9,9 @@ namespace AppStructure.BaseElements
     {
         protected bool Enabled { get; private set; }
         
+        public virtual void CancelPendingOperations() { }
+        public virtual Task DeinitializeAsync() => Task.CompletedTask;
+
         public virtual void PreInitialize() {}
         public virtual Task InitializeAsync() => Task.CompletedTask;
         public virtual Task BindAsync(TAppModel appModel)

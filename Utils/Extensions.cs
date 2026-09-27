@@ -10,10 +10,12 @@ namespace AppStructure.Utils
 {
     public static class Extensions
     {
-        public static void ProcessCollectionErrorHandle<T>(this IEnumerable<T> collection, Action<T> processAction, Func<T, string> catchMessage) where T : Object
+        public static bool ProcessCollectionErrorHandle<T>(this IEnumerable<T> collection, Action<T> processAction, Func<T, string> catchMessage) where T : Object
         {
             if (collection == null)
-                return;
+                return true;
+
+            var succeeded = true;
             
             foreach (var element in collection.Where(s => s != null))
             {
@@ -23,16 +25,21 @@ namespace AppStructure.Utils
                 }
                 catch (Exception e)
                 {
+                    succeeded = false;
                     Debug.LogError(catchMessage(element));
                     Debug.LogException(e, element);
                 }
             }
+
+            return succeeded;
         }
         
-        public static async Task ProcessCollectionErrorHandleAsync<T>(this IEnumerable<T> collection, Func<T, Task> processAction, Func<T, string> catchMessage) where T : Object
+        public static async Task<bool> ProcessCollectionErrorHandleAsync<T>(this IEnumerable<T> collection, Func<T, Task> processAction, Func<T, string> catchMessage) where T : Object
         {
             if (collection == null)
-                return;
+                return true;
+
+            var succeeded = true;
             
             foreach (var element in collection.Where(s => s != null))
             {
@@ -42,58 +49,85 @@ namespace AppStructure.Utils
                 }
                 catch (Exception e)
                 {
+                    succeeded = false;
                     Debug.LogError(catchMessage(element));
                     Debug.LogException(e, element);
                 }
             }
+
+            return succeeded;
         }
 
-        public static void ProcessAppStateViews<TState, TAppModel>(this IEnumerable<AppStateRoot<TState, TAppModel>> appStateViews,
-            Action<AppStateRoot<TState, TAppModel>> processAction)
+        public static async Task<bool> ProcessCollectionErrorHandleAsync<T>(this IEnumerable<T> collection, Func<T, Task<bool>> processAction, Func<T, string> catchMessage) where T : Object
         {
-            appStateViews.ProcessCollectionErrorHandle(processAction, e => $"Cannot apply {nameof(processAction)} for AppStateView");
+            if (collection == null)
+                return true;
+
+            var succeeded = true;
+            foreach (var element in collection.Where(s => s != null))
+            {
+                try
+                {
+                    if (await processAction.Invoke(element))
+                        continue;
+
+                    succeeded = false;
+                    Debug.LogError(catchMessage(element), element);
+                }
+                catch (Exception error)
+                {
+                    succeeded = false;
+                    Debug.LogError(catchMessage(element), element);
+                    Debug.LogException(error, element);
+                }
+            }
+
+            return succeeded;
+        }
+
+        public static Task<bool> ProcessAppStateViewsAsync<TState, TAppModel>(this IEnumerable<AppStateRoot<TState, TAppModel>> appStateViews, Func<AppStateRoot<TState, TAppModel>, Task<bool>> processAction)
+        {
+            return appStateViews.ProcessCollectionErrorHandleAsync(processAction, element => "App state root preparation failed.");
+        }
+
+        public static bool ProcessAppStateViews<TState, TAppModel>(this IEnumerable<AppStateRoot<TState, TAppModel>> appStateViews, Action<AppStateRoot<TState, TAppModel>> processAction)
+        {
+            return appStateViews.ProcessCollectionErrorHandle(processAction, e => $"Cannot apply {nameof(processAction)} for AppStateView");
         }
         
-        public static async Task ProcessAppStateViewsAsync<TState, TAppModel>(this IEnumerable<AppStateRoot<TState, TAppModel>> appStateViews,
-            Func<AppStateRoot<TState, TAppModel>, Task> processAction)
+        public static async Task<bool> ProcessAppStateViewsAsync<TState, TAppModel>(this IEnumerable<AppStateRoot<TState, TAppModel>> appStateViews, Func<AppStateRoot<TState, TAppModel>, Task> processAction)
         {
-            await appStateViews.ProcessCollectionErrorHandleAsync(processAction, e => $"Cannot async apply {nameof(processAction)} for AppStateView");
+            return await appStateViews.ProcessCollectionErrorHandleAsync(processAction, e => $"Cannot async apply {nameof(processAction)} for AppStateView");
         }
         
-        public static void ProcessStateViewElements<TState, TAppModel>(this IEnumerable<StateViewElement<TState, TAppModel>> appStateViews,
-            Action<StateViewElement<TState, TAppModel>> processAction)
+        public static bool ProcessStateViewElements<TState, TAppModel>(this IEnumerable<StateViewElement<TState, TAppModel>> appStateViews, Action<StateViewElement<TState, TAppModel>> processAction)
         {
-            appStateViews.ProcessCollectionErrorHandle(processAction, e => $"Cannot apply {nameof(processAction)} for StateViewElement");
+            return appStateViews.ProcessCollectionErrorHandle(processAction, e => $"Cannot apply {nameof(processAction)} for StateViewElement");
         }
         
-        public static async Task ProcessStateViewElements<TState, TAppModel>(this IEnumerable<StateViewElement<TState, TAppModel>> appStateViews,
-            Func<StateViewElement<TState, TAppModel>, Task> processAction)
+        public static async Task<bool> ProcessStateViewElements<TState, TAppModel>(this IEnumerable<StateViewElement<TState, TAppModel>> appStateViews, Func<StateViewElement<TState, TAppModel>, Task> processAction)
         {
-            await appStateViews.ProcessCollectionErrorHandleAsync(processAction, e => $"Cannot async apply {nameof(processAction)} for StateViewElement");
+            return await appStateViews.ProcessCollectionErrorHandleAsync(processAction, e => $"Cannot async apply {nameof(processAction)} for StateViewElement");
         }
         
-        public static void ProcessStaticStateViews<TState, TAppModel>(this IEnumerable<StaticStateViewElement<TState, TAppModel>> appStateViews,
-            Action<StaticStateViewElement<TState, TAppModel>> processAction)
+        public static bool ProcessStaticStateViews<TState, TAppModel>(this IEnumerable<StaticStateViewElement<TState, TAppModel>> appStateViews, Action<StaticStateViewElement<TState, TAppModel>> processAction)
         {
-            appStateViews.ProcessCollectionErrorHandle(processAction, e => $"Cannot apply {nameof(processAction)} for StaticStateViewElement");
+            return appStateViews.ProcessCollectionErrorHandle(processAction, e => $"Cannot apply {nameof(processAction)} for StaticStateViewElement");
         }
         
-        public static async Task ProcessStaticStateViewsAsync<TState, TAppModel>(this IEnumerable<StaticStateViewElement<TState, TAppModel>> appStateViews,
-            Func<StaticStateViewElement<TState, TAppModel>, Task> processAction)
+        public static async Task<bool> ProcessStaticStateViewsAsync<TState, TAppModel>(this IEnumerable<StaticStateViewElement<TState, TAppModel>> appStateViews, Func<StaticStateViewElement<TState, TAppModel>, Task> processAction)
         {
-            await appStateViews.ProcessCollectionErrorHandleAsync(processAction, e => $"Cannot async apply {nameof(processAction)} for StaticStateViewElement");
+            return await appStateViews.ProcessCollectionErrorHandleAsync(processAction, e => $"Cannot async apply {nameof(processAction)} for StaticStateViewElement");
         }
         
-        public static void ProcessStaticViewElements<TAppModel>(this IEnumerable<StaticViewElement<TAppModel>> appStateViews,
-            Action<StaticViewElement<TAppModel>> processAction)
+        public static bool ProcessStaticViewElements<TAppModel>(this IEnumerable<StaticViewElement<TAppModel>> appStateViews, Action<StaticViewElement<TAppModel>> processAction)
         {
-            appStateViews.ProcessCollectionErrorHandle(processAction, e => $"Cannot apply {nameof(processAction)} for GeneralView");
+            return appStateViews.ProcessCollectionErrorHandle(processAction, e => $"Cannot apply {nameof(processAction)} for GeneralView");
         }
         
-        public static async Task ProcessStaticViewElementsAsync<TAppModel>(this IEnumerable<StaticViewElement<TAppModel>> appStateViews,
-            Func<StaticViewElement<TAppModel>, Task> processAction)
+        public static async Task<bool> ProcessStaticViewElementsAsync<TAppModel>(this IEnumerable<StaticViewElement<TAppModel>> appStateViews, Func<StaticViewElement<TAppModel>, Task> processAction)
         {
-            await appStateViews.ProcessCollectionErrorHandleAsync(processAction, e => $"Cannot async apply {nameof(processAction)} for GeneralView");
+            return await appStateViews.ProcessCollectionErrorHandleAsync(processAction, e => $"Cannot async apply {nameof(processAction)} for GeneralView");
         }
     }
 }

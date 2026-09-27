@@ -117,6 +117,24 @@ The phase split is intentional:
 
 This gives the project a predictable way to connect scene hierarchy with runtime data.
 
+### Preparation results and awaited teardown
+
+Root `InitializeAsync`, `BindAsync` and `PostInitializeAsync` return `false` when
+any configured child fails. Collection processing continues to report every
+failure; logging does not convert failure into successful preparation. A child
+root's explicit `false` is preserved, and a failed `PreInitialize` prevents later
+phases from succeeding. Owners must check these results before publishing ready.
+
+`CancelPendingOperations()` synchronously asks the complete authored tree to
+stop pending work. Elements with asynchronous preparation cancel their own work
+here. After in-flight preparation has drained, the owner awaits
+`DeinitializeAsync()` before destroying roots or releasing their dependencies.
+Root teardown returns the combined success result; leaf teardown returns `Task`.
+The owner still performs the normal disable transition to stop consumers.
+Cancellation and teardown implementations must be safe during partial preparation.
+`ImmediateAppStateRoot` forwards transfers to static elements as well as its
+ordinary state elements.
+
 ### 3. `AppMainViewsRoot<TState, TAppModel>`
 
 `AppMainViewsRoot` is the top-level coordinator for view roots. It contains:
