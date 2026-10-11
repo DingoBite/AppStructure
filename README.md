@@ -172,6 +172,21 @@ Main transition methods:
 
 Derived classes decide what it means to "enable" or "disable" a screen: instantly, through animation, with a `CanvasGroup`, with tweens, and so on.
 
+Derived roots can override `protected virtual Task<bool> DeinitializeElementsAsync()`
+to control element teardown, for example to recheck ownership between callbacks
+and awaits. The default implementation awaits state elements before static
+elements and combines their success results. `DeinitializeAsync()` captures the
+cancellation result before invoking this hook and combines it with the hook result.
+
+`protected virtual uint LifecycleVersion` defaults to `0`, preserving ordinary
+lifecycle traversal. A root with replaceable ownership can override it with an
+epoch that advances before `base.PreInitialize()` and before each operation that
+changes ownership. Lifecycle methods capture that version and recheck it before
+each child callback and between groups; stale asynchronous calls return `false`.
+A stale `PreInitialize()` skips `SetDefaultValues()`, and stale callbacks cannot
+overwrite the replacement lifecycle's preparation or cancellation results.
+Custom teardown hooks must apply the same version checks to their own callbacks.
+
 ### 5. `ImmediateAppStateRoot<TState, TAppModel>`
 
 `ImmediateAppStateRoot` is the base concrete implementation for a state that should enable and disable without extra animation logic. It:

@@ -19,62 +19,113 @@ namespace AppStructure
         private bool _cancellationSucceeded = true;
 
         public bool IsActive { get; protected set; }
+        protected virtual uint LifecycleVersion => 0;
 
         public override void PreInitialize()
         {
+            var lifecycleVersion = LifecycleVersion;
+            var succeeded = true;
             _preInitializationSucceeded = true;
             _cancellationSucceeded = true;
-            _preInitializationSucceeded &= _staticElements.ProcessStaticViewElements(element => element.PreInitialize());
-            _preInitializationSucceeded &= _stateElements.ProcessStateViewElements(element => element.PreInitialize());
+            succeeded &= _staticElements.ProcessStaticViewElements(element => InvokeIfLifecycleCurrent(lifecycleVersion, element.PreInitialize));
+            if (lifecycleVersion != LifecycleVersion)
+                return;
+
+            _preInitializationSucceeded = succeeded;
+            succeeded &= _stateElements.ProcessStateViewElements(element => InvokeIfLifecycleCurrent(lifecycleVersion, element.PreInitialize));
+            if (lifecycleVersion != LifecycleVersion)
+                return;
+
+            _preInitializationSucceeded = succeeded;
             SetDefaultValues();
         }
 
         public override async Task<bool> InitializeAsync()
         {
+            var lifecycleVersion = LifecycleVersion;
             if (!_preInitializationSucceeded)
                 return false;
 
             var succeeded = true;
-            succeeded &= await _staticElements.ProcessStaticViewElementsAsync(element => element.InitializeAsync());
-            succeeded &= await _stateElements.ProcessStateViewElements(element => element.InitializeAsync());
-            return succeeded;
+            succeeded &= await _staticElements.ProcessStaticViewElementsAsync(element => lifecycleVersion == LifecycleVersion ? element.InitializeAsync() : Task.CompletedTask);
+            if (lifecycleVersion != LifecycleVersion)
+                return false;
+
+            succeeded &= await _stateElements.ProcessStateViewElements(element => lifecycleVersion == LifecycleVersion ? element.InitializeAsync() : Task.CompletedTask);
+            return succeeded && lifecycleVersion == LifecycleVersion;
         }
 
         public override async Task<bool> BindAsync(TAppModel appModel)
         {
+            var lifecycleVersion = LifecycleVersion;
             if (!_preInitializationSucceeded)
                 return false;
 
             var succeeded = true;
-            succeeded &= await _staticElements.ProcessStaticViewElementsAsync(element => element.BindAsync(appModel));
-            succeeded &= await _stateElements.ProcessStateViewElements(element => element.BindAsync(appModel));
-            return succeeded;
+            succeeded &= await _staticElements.ProcessStaticViewElementsAsync(element => lifecycleVersion == LifecycleVersion ? element.BindAsync(appModel) : Task.CompletedTask);
+            if (lifecycleVersion != LifecycleVersion)
+                return false;
+
+            succeeded &= await _stateElements.ProcessStateViewElements(element => lifecycleVersion == LifecycleVersion ? element.BindAsync(appModel) : Task.CompletedTask);
+            return succeeded && lifecycleVersion == LifecycleVersion;
         }
 
         public override async Task<bool> PostInitializeAsync()
         {
+            var lifecycleVersion = LifecycleVersion;
             if (!_preInitializationSucceeded)
                 return false;
 
             var succeeded = true;
-            succeeded &= await _staticElements.ProcessStaticViewElementsAsync(element => element.PostInitializeAsync());
-            succeeded &= await _stateElements.ProcessStateViewElements(element => element.PostInitializeAsync());
-            return succeeded;
+            succeeded &= await _staticElements.ProcessStaticViewElementsAsync(element => lifecycleVersion == LifecycleVersion ? element.PostInitializeAsync() : Task.CompletedTask);
+            if (lifecycleVersion != LifecycleVersion)
+                return false;
+
+            succeeded &= await _stateElements.ProcessStateViewElements(element => lifecycleVersion == LifecycleVersion ? element.PostInitializeAsync() : Task.CompletedTask);
+            return succeeded && lifecycleVersion == LifecycleVersion;
         }
 
         public override void CancelPendingOperations()
         {
+            var lifecycleVersion = LifecycleVersion;
+            var succeeded = _cancellationSucceeded;
             _preInitializationSucceeded = false;
-            _cancellationSucceeded &= _stateElements.ProcessStateViewElements(element => element.CancelPendingOperations());
-            _cancellationSucceeded &= _staticElements.ProcessStaticViewElements(element => element.CancelPendingOperations());
+            succeeded &= _stateElements.ProcessStateViewElements(element => InvokeIfLifecycleCurrent(lifecycleVersion, element.CancelPendingOperations));
+            if (lifecycleVersion != LifecycleVersion)
+                return;
+
+            _cancellationSucceeded = succeeded;
+            succeeded &= _staticElements.ProcessStaticViewElements(element => InvokeIfLifecycleCurrent(lifecycleVersion, element.CancelPendingOperations));
+            if (lifecycleVersion != LifecycleVersion)
+                return;
+
+            _cancellationSucceeded = succeeded;
         }
 
         public override async Task<bool> DeinitializeAsync()
         {
+            var lifecycleVersion = LifecycleVersion;
             var succeeded = _cancellationSucceeded;
-            succeeded &= await _stateElements.ProcessStateViewElements(element => element.DeinitializeAsync());
-            succeeded &= await _staticElements.ProcessStaticViewElementsAsync(element => element.DeinitializeAsync());
-            return succeeded;
+            succeeded &= await DeinitializeElementsAsync();
+            return succeeded && lifecycleVersion == LifecycleVersion;
+        }
+
+        protected virtual async Task<bool> DeinitializeElementsAsync()
+        {
+            var lifecycleVersion = LifecycleVersion;
+            var succeeded = true;
+            succeeded &= await _stateElements.ProcessStateViewElements(element => lifecycleVersion == LifecycleVersion ? element.DeinitializeAsync() : Task.CompletedTask);
+            if (lifecycleVersion != LifecycleVersion)
+                return false;
+
+            succeeded &= await _staticElements.ProcessStaticViewElementsAsync(element => lifecycleVersion == LifecycleVersion ? element.DeinitializeAsync() : Task.CompletedTask);
+            return succeeded && lifecycleVersion == LifecycleVersion;
+        }
+
+        private void InvokeIfLifecycleCurrent(uint lifecycleVersion, Action action)
+        {
+            if (lifecycleVersion == LifecycleVersion)
+                action();
         }
 
         public virtual void EnableOnTransfer(TransferInfo<TState> transferInfo)
