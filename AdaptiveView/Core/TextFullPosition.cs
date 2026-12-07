@@ -1,9 +1,11 @@
 ﻿using System;
 using TMPro;
+using UnityEngine.Scripting.APIUpdating;
 
 namespace AppStructure.AdaptiveView.Core
 {
     [Serializable]
+    [MovedFrom(true, sourceAssembly: "Assembly-CSharp")]
     public class TextFullPosition : RectFullPosition
     {
         public TextAlignmentOptions TextAlignment;

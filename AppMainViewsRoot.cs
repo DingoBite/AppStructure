@@ -21,6 +21,18 @@ namespace AppStructure
         private bool _cancellationSucceeded = true;
 
         public IEnumerable<TState> States => _stateViews.Keys;
+
+        public IEnumerable<TElement> GetStaticViewElements<TElement>() where TElement : StaticViewElement<TAppModel>
+        {
+            if (_staticViewElements == null)
+                yield break;
+
+            foreach (var element in _staticViewElements)
+            {
+                if (element != null && element is TElement typedElement)
+                    yield return typedElement;
+            }
+        }
         
         public override void PreInitialize()
         {

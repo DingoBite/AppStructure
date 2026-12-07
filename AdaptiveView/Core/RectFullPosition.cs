@@ -1,7 +1,9 @@
 ﻿using UnityEngine;
+using UnityEngine.Scripting.APIUpdating;
 
 namespace AppStructure.AdaptiveView.Core
 {
+    [MovedFrom(true, sourceAssembly: "Assembly-CSharp")]
     public class RectFullPosition : FullPosition
     {
         [SerializeField] public Vector2 AnchoredPosition;

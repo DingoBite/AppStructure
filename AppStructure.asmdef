@@ -1,0 +1,12 @@
+{
+  "name": "AppStructure",
+  "references": [
+    "Dingo.UnityExtensions",
+    "AYellowpaper.SerializedCollections",
+    "NaughtyAttributes.Core",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": true
+}
